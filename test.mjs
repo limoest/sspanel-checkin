@@ -21,7 +21,7 @@ class MockRetryError extends Error {
 // 1. Metadata, neutral branding, icon sync, and syntax checks
 console.log("1. Checking metadata, generic SSPanel branding, icon sync, and syntax...");
 assert.match(code, /@name\s+SSPanel 值机$/m, "@name must be 'SSPanel 值机'");
-assert.match(code, /@version\s+1\.1\.1$/m, "@version must be 1.1.1");
+assert.match(code, /@version\s+1\.1\.2$/m, "@version must be 1.1.2");
 assert.match(code, /@crontab\s+\* \* once \* \*/m, "@crontab must be present");
 assert.match(code, /@connect\s+\*/m, "@connect * must be present for user-configured domains");
 assert.match(code, /==UserConfig==/, "UserConfig block must be present");
@@ -199,7 +199,7 @@ console.log("4. Testing card-only HTML fallback and already-checked-in 2-line no
 	assert.equal(userFetches, 1, "already-checked-in should reuse initial /user HTML without extra GET");
 	assert.equal(notifications.length, 1);
 	assert.equal(notifications[0].title, "🛬 今日已完成值机");
-	assert.equal(notifications[0].text, "✅ 您似乎已经签到过了...\n🔥 今日 1.28GB · 💧 剩余 52.74GB");
+	assert.equal(notifications[0].text, "☁️ 您似乎已经签到过了...\n🔥 今日 1.28GB · 💧 剩余 52.74GB");
 }
 
 // 5. Already checked in today -> silent resolve when notifyOnAlreadyChecked is false
@@ -304,6 +304,8 @@ console.log("8. Testing login-expired notification and retry backoff...");
 	assert.ok(caught instanceof MockRetryError);
 	assert.equal(caught.retrySeconds, 3600);
 	assert.equal(notifications.length, 1);
+	assert.equal(notifications[0].title, "🔐 SSPanel 登录已过期");
+	assert.equal(notifications[0].text, "👆 点击打开 panel-a.example.com 重新登录\n💡 记得勾选 Remember Me 保持登录");
 	notifications[0].onclick();
 	assert.equal(openedTabs[0].url, "https://panel-a.example.com/auth/login");
 }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SSPanel 值机
 // @namespace    https://github.com/limoest/sspanel-checkin
-// @version      1.1.1
+// @version      1.1.2
 // @description  通用 SSPanel（SSPanel-UIM / Malio / Metron 等主题）面板每日自动签到脚本：支持后台定时值机、多域名故障切换、公告页防误判、签到结果与今日已用/剩余流量双行通知。
 // @author       limoest
 // @homepageURL  https://github.com/limoest/sspanel-checkin
@@ -308,7 +308,7 @@ function formatCheckinMessage(msg) {
 
 /**
  * 构造简洁双行通知正文：
- * 第一行：带 Emoji 的签到结果（如「🎁 你获得了 2959 MB 流量」或「✅ 您似乎已经签到过了...」）
+ * 第一行：带 Emoji 的签到结果（如「🎁 你获得了 2959 MB 流量」或「☁️ 您似乎已经签到过了...」）
  * 第二行：今日已用与剩余流量（如「🔥 今日 1.3GB · 💧 剩余 52.72GB」）
  */
 function formatNotificationBody(msg, traffic, prefixEmoji = "") {
@@ -539,13 +539,18 @@ async function runBackgroundTask() {
 	if (queue.length === 0) {
 		const tip = "请先在脚本「配置」中填写你的 SSPanel 站点域名（如 example.com）";
 		logWarn(tip);
-		notify("✈️ SSPanel 值机尚未配置", tip, { timeout: 10000 });
+		notify(
+			"⚙️ SSPanel 值机尚未配置",
+			"🌐 请先在脚本配置中填写站点域名\n💡 支持多个备用域名，用逗号分隔",
+			{ timeout: 10000 }
+		);
 		throw makeRetryError(tip, LOGIN_RETRY_SECONDS);
 	}
 
 	const tried = new Set();
 	let firstLoginTarget = null;
 	let lastError = "";
+	let lastErrorReason = "";
 	let didDiscoverNotice = false;
 
 	const enqueueDomains = (domains) => {
@@ -597,9 +602,10 @@ async function runBackgroundTask() {
 				GM_setValue("lastWorkingDomain", domain);
 				GM_setValue("lastCheckinDate", getTodayStr());
 				GM_setValue("lastCheckinMsg", result.msg);
+				GM_setValue("lastCheckinState", result.state);
 				saveTrafficRecord(traffic);
 
-				const prefix = result.state === "success" ? "🎁" : "✅";
+				const prefix = result.state === "success" ? "🎁" : "☁️";
 				const bodyText = formatNotificationBody(result.msg, traffic, prefix);
 				const trafficSummary = formatTrafficLine(traffic);
 				logInfo(
@@ -637,11 +643,13 @@ async function runBackgroundTask() {
 			}
 
 			lastError = `[${domain}] ${result.msg}`;
+			lastErrorReason = result.msg;
 			logWarn(`签到未成功：${lastError}`);
 			continue;
 		}
 
 		lastError = `[${domain}] ${session.reason}`;
+		lastErrorReason = session.reason;
 		logWarn(`站点不可用：${lastError}`);
 
 		if (queue.length === 0 && !firstLoginTarget && cfg.noticeDomains.length > 0 && !didDiscoverNotice) {
@@ -659,8 +667,8 @@ async function runBackgroundTask() {
 		if (now - lastNotifyAt > NOTIFY_COOLDOWN_MS) {
 			GM_setValue("lastLoginNotifyAt", now);
 			notify(
-				"🔐 SSPanel 登录已过期，请重新登录",
-				`点击此通知打开 ${domain} 完成登录并勾选「Remember Me」，即可自动恢复每日值机。`,
+				"🔐 SSPanel 登录已过期",
+				`👆 点击打开 ${domain} 重新登录\n💡 记得勾选 Remember Me 保持登录`,
 				{
 					timeout: 15000,
 					onclick: () => GM_openInTab(loginUrl, { active: true }),
@@ -686,9 +694,10 @@ async function runBackgroundTask() {
 	const lastErrNotifyAt = Number(GM_getValue("lastErrorNotifyAt", 0));
 	if (now - lastErrNotifyAt > NOTIFY_COOLDOWN_MS) {
 		GM_setValue("lastErrorNotifyAt", now);
+		const shortReason = lastErrorReason && lastErrorReason.length <= 14 ? lastErrorReason : "网络异常";
 		notify(
 			"⚠️ SSPanel 值机失败",
-			`已配置的站点均不可访问（${lastError || "请检查网络或更新域名"}）`,
+			`🌐 已配置站点均无法访问\n🔧 ${shortReason} · 请检查网络或域名`,
 			{ timeout: 10000 }
 		);
 	}
@@ -741,8 +750,8 @@ function initPageMode() {
 					: uniqueDomains([...list, host]);
 				GM_setValue("pageAddedDomains", updated);
 				notify(
-					"✈️ SSPanel 值机站点已更新",
-					updated.includes(host) ? `已添加 ${host}` : `已移除 ${host}`
+					"✈️ 值机站点已更新",
+					updated.includes(host) ? `➕ 已添加 ${host}` : `➖ 已移除 ${host}`
 				);
 			}
 		);
@@ -758,28 +767,31 @@ function initPageMode() {
 				GM_setValue("lastWorkingDomain", host);
 				GM_setValue("lastCheckinDate", getTodayStr());
 				GM_setValue("lastCheckinMsg", res.msg);
+				GM_setValue("lastCheckinState", res.state);
 				saveTrafficRecord(traffic);
 
 				notify(
 					res.state === "success" ? "🛫 SSPanel 值机成功" : "🛬 今日已完成值机",
-					formatNotificationBody(res.msg, traffic, res.state === "success" ? "🎁" : "✅")
+					formatNotificationBody(res.msg, traffic, res.state === "success" ? "🎁" : "☁️")
 				);
 			} else if (res.state === "need_login") {
-				notify("🔐 请先登录站点", `请先在 ${host} 完成登录后再点击签到`);
+				notify("🔐 请先登录站点", `👆 请在 ${host} 登录后再签到`);
 			} else {
-				notify("⚠️ 值机签到失败", `[${host}] ${res.msg}`);
+				notify("⚠️ 值机签到失败", `🌐 ${host} 签到未成功\n🔧 ${res.msg}`);
 			}
 		});
 
 		GM_registerMenuCommand("📊 查看最近值机记录", () => {
 			const d = GM_getValue("lastCheckinDate", "暂无记录");
 			const msg = GM_getValue("lastCheckinMsg", "无");
+			const state = GM_getValue("lastCheckinState", "");
+			const prefix = state === "success" ? "🎁" : state === "already" ? "☁️" : "";
 			const todayUsed = GM_getValue("lastTrafficToday", "");
 			const remaining = GM_getValue("lastTrafficRemaining", "");
 			const traffic = todayUsed || remaining ? { todayUsed, remaining } : null;
 			notify(
-				`📊 最近值机记录（${d}）`,
-				formatNotificationBody(msg, traffic),
+				`📋 最近值机记录 · ${d}`,
+				formatNotificationBody(msg, traffic, prefix),
 				{ timeout: 8000 }
 			);
 		});
@@ -802,6 +814,7 @@ function initPageMode() {
 					GM_setValue("lastWorkingDomain", host);
 					GM_setValue("lastCheckinDate", today);
 					GM_setValue("lastCheckinMsg", res.msg);
+					GM_setValue("lastCheckinState", res.state);
 					saveTrafficRecord(traffic);
 
 					if (res.state === "success" && cfg.notifyOnSuccess) {
