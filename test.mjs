@@ -6,11 +6,9 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const scriptPath = path.join(__dirname, "sspanel-checkin.user.js");
 const iconPath = path.join(__dirname, "icon.svg");
-const readmePath = path.join(__dirname, "README.md");
 
 const code = fs.readFileSync(scriptPath, "utf8");
 const iconSvg = fs.readFileSync(iconPath, "utf8");
-const readme = fs.readFileSync(readmePath, "utf8");
 
 class MockRetryError extends Error {
 	constructor(message, retrySeconds) {
@@ -23,11 +21,10 @@ class MockRetryError extends Error {
 // 1. Metadata, neutral branding, icon sync, and syntax checks
 console.log("1. Checking metadata, generic SSPanel branding, icon sync, and syntax...");
 assert.match(code, /@name\s+SSPanel 值机$/m, "@name must be 'SSPanel 值机'");
+assert.match(code, /@version\s+1\.1\.0$/m, "@version must be 1.1.0");
 assert.match(code, /@crontab\s+\* \* once \* \*/m, "@crontab must be present");
 assert.match(code, /@connect\s+\*/m, "@connect * must be present for user-configured domains");
 assert.match(code, /==UserConfig==/, "UserConfig block must be present");
-
-// Ensure zero hardcoded third-party panel domains in script metadata or defaults
 assert.doesNotMatch(code, /@connect\s+[a-z0-9-]+\.[a-z]+/i, "Script must not hardcode specific third-party domains in @connect");
 assert.match(code, /domains:\s*\n[\s\S]*?default:\s*""/, "domains UserConfig must default to empty string");
 
@@ -79,6 +76,31 @@ const DOMAINS = [
 const UPDATE_DATE = '2026-09-11';
 </script></body></html>`;
 
+const SAMPLE_USER_HTML_BEFORE = `<!DOCTYPE html><html><body>
+  <div class="card-header"><h4>剩余流量</h4></div>
+  <div class="card-body"><span class="counter">0.5</span> GB</div>
+  <li class="breadcrumb-item">今日已用 : 1.23GB</li>
+  <script>trafficDountChat('2.1GB', '1.23GB', '0.5GB', '10', '20', '70');</script>
+</body></html>`;
+
+const SAMPLE_USER_HTML_AFTER = `<!DOCTYPE html><html><body>
+  <div class="card-header"><h4>剩余流量</h4></div>
+  <div class="card-body"><span class="counter">3.39</span> GB</div>
+  <li class="breadcrumb-item">今日已用 : 1.23GB</li>
+  <script>trafficDountChat('2.1GB', '1.23GB', '3.39GB', '10', '20', '70');</script>
+</body></html>`;
+
+const SAMPLE_BASE64_USER_HTML = `<!DOCTYPE html><html><head><script>
+var originBody = "${Buffer.from(SAMPLE_USER_HTML_AFTER, "utf8").toString("base64")}";
+document.write(decodeBase64(originBody));
+</script></head><body></body></html>`;
+
+const SAMPLE_CARD_ONLY_HTML = `<!DOCTYPE html><html><body>
+  <div class="card-header"><h4>剩余流量</h4></div>
+  <div class="card-body"><span class="counter">12.5</span> GB</div>
+  <div>今日已用：850MB</div>
+</body></html>`;
+
 // 2. Unconfigured domains -> helpful prompt
 console.log("2. Testing empty domain configuration handling...");
 {
@@ -104,10 +126,11 @@ console.log("2. Testing empty domain configuration handling...");
 	assert.match(notifications[0].title, /尚未配置/);
 }
 
-// 3. Stale notice domain -> discovers active domains (excluding comments) -> checks in cleanly
-console.log("3. Testing notice page detection, domain discovery, and anti-405 check-in...");
+// 3. Notice domain -> discovers active domains -> checks in -> refreshes Base64 /user -> exact 2-line notification
+console.log("3. Testing notice discovery, anti-405 check-in, Base64 traffic parse, and 2-line notification...");
 {
 	let checkinReq = null;
+	let userFetches = 0;
 	const store = { "值机设置.domains": "https://old-notice.example.com/user" };
 	const { result, notifications } = await runBackground({
 		store,
@@ -115,13 +138,18 @@ console.log("3. Testing notice page detection, domain discovery, and anti-405 ch
 			if (opts.url === "https://old-notice.example.com/user") {
 				opts.onload({ status: 200, finalUrl: "https://old-notice.example.com/user", responseText: SAMPLE_NOTICE_HTML });
 			} else if (opts.url === "https://panel-a.example.com/user") {
-				opts.onload({ status: 200, finalUrl: "https://panel-a.example.com/user", responseText: "<html><title>首页</title></html>" });
+				userFetches++;
+				opts.onload({
+					status: 200,
+					finalUrl: "https://panel-a.example.com/user",
+					responseText: userFetches === 1 ? SAMPLE_USER_HTML_BEFORE : SAMPLE_BASE64_USER_HTML,
+				});
 			} else if (opts.url === "https://panel-a.example.com/user/checkin") {
 				checkinReq = opts;
 				opts.onload({
 					status: 200,
 					finalUrl: "https://panel-a.example.com/user/checkin",
-					responseText: JSON.stringify({ ret: 1, msg: "获得了 1024 MB 流量" }),
+					responseText: JSON.stringify({ ret: 1, msg: "你获得了 2959 MB流量" }),
 				});
 			} else {
 				opts.onerror({ error: `unexpected request: ${opts.url}` });
@@ -130,20 +158,58 @@ console.log("3. Testing notice page detection, domain discovery, and anti-405 ch
 	});
 	assert.deepEqual(store.discoveredDomains, ["panel-a.example.com", "panel-b.example.com"]);
 	assert.equal(store.lastWorkingDomain, "panel-a.example.com");
-	assert.ok(result.includes("1024 MB"));
+	assert.equal(store.lastTrafficToday, "1.23 GB");
+	assert.equal(store.lastTrafficRemaining, "3.39 GB");
+	assert.equal(userFetches, 2, "must refresh /user once after successful check-in");
 	assert.equal(notifications.length, 1);
+	assert.equal(notifications[0].title, "✈️ SSPanel 值机成功");
+	assert.equal(
+		notifications[0].text,
+		"你获得了 2959 MB流量\n📊 今日已用：1.23 GB ｜ 剩余流量：3.39 GB",
+		"notification must be exactly 2 lines with 今日已用 first and 剩余流量 second"
+	);
+	assert.ok(result.includes("2959 MB") && result.includes("今日已用：1.23 GB"));
 	assert.ok(checkinReq && !checkinReq.headers["Content-Type"] && !checkinReq.data, "POST /user/checkin must not send Content-Type or body");
 }
 
-// 4. Already checked in today -> silent resolve when notifyOnAlreadyChecked is false
-console.log("4. Testing already-checked-in silent handling...");
+// 4. Card-only HTML (no trafficDountChat) + already checked in with notifyOnAlreadyChecked=true
+console.log("4. Testing card-only HTML fallback and already-checked-in 2-line notification...");
+{
+	const store = {
+		"值机设置.domains": "panel-a.example.com",
+		"通知与提醒.notifyOnAlreadyChecked": true,
+	};
+	let userFetches = 0;
+	const { notifications } = await runBackground({
+		store,
+		gmXhr: (opts) => {
+			if (opts.url === "https://panel-a.example.com/user") {
+				userFetches++;
+				opts.onload({ status: 200, finalUrl: "https://panel-a.example.com/user", responseText: SAMPLE_CARD_ONLY_HTML });
+			} else if (opts.url === "https://panel-a.example.com/user/checkin") {
+				opts.onload({
+					status: 200,
+					finalUrl: "https://panel-a.example.com/user/checkin",
+					responseText: JSON.stringify({ ret: 0, msg: "您似乎已经签到过了..." }),
+				});
+			}
+		},
+	});
+	assert.equal(userFetches, 1, "already-checked-in should reuse initial /user HTML without extra GET");
+	assert.equal(notifications.length, 1);
+	assert.equal(notifications[0].title, "✈️ 今日已值机签到");
+	assert.equal(notifications[0].text, "您似乎已经签到过了...\n📊 今日已用：850 MB ｜ 剩余流量：12.5 GB");
+}
+
+// 5. Already checked in today -> silent resolve when notifyOnAlreadyChecked is false
+console.log("5. Testing already-checked-in silent handling...");
 {
 	const store = { "值机设置.domains": "panel-a.example.com" };
 	const { result, notifications } = await runBackground({
 		store,
 		gmXhr: (opts) => {
 			if (opts.url === "https://panel-a.example.com/user") {
-				opts.onload({ status: 200, finalUrl: "https://panel-a.example.com/user", responseText: "<html>ok</html>" });
+				opts.onload({ status: 200, finalUrl: "https://panel-a.example.com/user", responseText: SAMPLE_USER_HTML_BEFORE });
 			} else if (opts.url === "https://panel-a.example.com/user/checkin") {
 				opts.onload({
 					status: 200,
@@ -157,8 +223,36 @@ console.log("4. Testing already-checked-in silent handling...");
 	assert.equal(notifications.length, 0);
 }
 
-// 5. Primary domain expired, fallback mirror logged in -> checks in on fallback
-console.log("5. Testing fallback to logged-in mirror domain...");
+// 6. Post-checkin refresh failure -> gracefully falls back to pre-checkin traffic without failing check-in
+console.log("6. Testing graceful fallback when post-checkin traffic refresh fails...");
+{
+	const store = { "值机设置.domains": "panel-a.example.com" };
+	let userFetches = 0;
+	const { notifications } = await runBackground({
+		store,
+		gmXhr: (opts) => {
+			if (opts.url === "https://panel-a.example.com/user") {
+				userFetches++;
+				if (userFetches === 1) {
+					opts.onload({ status: 200, finalUrl: "https://panel-a.example.com/user", responseText: SAMPLE_USER_HTML_BEFORE });
+				} else {
+					opts.onerror({ error: "transient timeout" });
+				}
+			} else if (opts.url === "https://panel-a.example.com/user/checkin") {
+				opts.onload({
+					status: 200,
+					finalUrl: "https://panel-a.example.com/user/checkin",
+					responseText: JSON.stringify({ ret: 1, msg: "获得了 512 MB 流量" }),
+				});
+			}
+		},
+	});
+	assert.equal(notifications.length, 1);
+	assert.equal(notifications[0].text, "获得了 512 MB 流量\n📊 今日已用：1.23 GB ｜ 剩余流量：0.5 GB");
+}
+
+// 7. Primary domain expired, fallback mirror logged in -> checks in on fallback
+console.log("7. Testing fallback to logged-in mirror domain...");
 {
 	const store = { "值机设置.domains": "panel-a.example.com, panel-b.example.com" };
 	const { result } = await runBackground({
@@ -181,8 +275,8 @@ console.log("5. Testing fallback to logged-in mirror domain...");
 	assert.ok(result.includes("512 MB"));
 }
 
-// 6. All configured domains expired -> clickable login notification & CATRetryError(3600)
-console.log("6. Testing login-expired notification and retry backoff...");
+// 8. All configured domains expired -> clickable login notification & CATRetryError(3600)
+console.log("8. Testing login-expired notification and retry backoff...");
 {
 	const store = { "值机设置.domains": "panel-a.example.com\npanel-b.example.com" };
 	let caught = null;
@@ -213,8 +307,8 @@ console.log("6. Testing login-expired notification and retry backoff...");
 	assert.equal(openedTabs[0].url, "https://panel-a.example.com/auth/login");
 }
 
-// 7. All primary domains unreachable -> auto-discovers from optional noticeDomains
-console.log("7. Testing optional noticeDomains auto-discovery fallback...");
+// 9. All primary domains unreachable -> auto-discovers from optional noticeDomains
+console.log("9. Testing optional noticeDomains auto-discovery fallback...");
 {
 	const store = {
 		"值机设置.domains": "dead.example.com",
@@ -228,7 +322,7 @@ console.log("7. Testing optional noticeDomains auto-discovery fallback...");
 			} else if (opts.url === "https://notice.example.com/") {
 				opts.onload({ status: 200, finalUrl: "https://notice.example.com/", responseText: SAMPLE_NOTICE_HTML });
 			} else if (opts.url === "https://panel-a.example.com/user") {
-				opts.onload({ status: 200, finalUrl: "https://panel-a.example.com/user", responseText: "<html>user</html>" });
+				opts.onload({ status: 200, finalUrl: "https://panel-a.example.com/user", responseText: SAMPLE_USER_HTML_AFTER });
 			} else if (opts.url === "https://panel-a.example.com/user/checkin") {
 				opts.onload({
 					status: 200,
@@ -244,8 +338,8 @@ console.log("7. Testing optional noticeDomains auto-discovery fallback...");
 	assert.ok(result.includes("2048 MB"));
 }
 
-// 8. Page context (Tampermonkey) registers menu commands cleanly
-console.log("8. Testing page-context menu registration...");
+// 10. Page context (Tampermonkey) registers menu commands cleanly
+console.log("10. Testing page-context menu registration...");
 {
 	const menus = [];
 	const store = {};

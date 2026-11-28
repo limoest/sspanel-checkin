@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         SSPanel 值机
 // @namespace    https://github.com/limoest/sspanel-checkin
-// @version      1.0.0
-// @description  通用 SSPanel（SSPanel-UIM / Malio / Metron 等主题）面板每日自动签到脚本：支持后台定时值机、多域名故障切换、公告页防误判与自动域名同步、安全复用浏览器登录态。
+// @version      1.1.0
+// @description  通用 SSPanel（SSPanel-UIM / Malio / Metron 等主题）面板每日自动签到脚本：支持后台定时值机、多域名故障切换、公告页防误判、签到结果与今日已用/剩余流量双行通知。
 // @author       limoest
 // @homepageURL  https://github.com/limoest/sspanel-checkin
 // @supportURL   https://github.com/limoest/sspanel-checkin/issues
@@ -39,7 +39,7 @@
     default: ""
   userPath:
     title: 👤 用户中心路径
-    description: 用于检测浏览器登录态，标准 SSPanel 面板默认为 /user
+    description: 用于检测浏览器登录态并读取流量概览，标准 SSPanel 面板默认为 /user
     type: text
     default: "/user"
   loginPath:
@@ -55,7 +55,7 @@
 通知与提醒:
   notifyOnSuccess:
     title: 🎉 签到成功时推送桌面通知
-    description: 每日首次签到成功获得流量时弹出系统通知
+    description: 每日首次签到成功获得流量时弹出系统通知（含今日已用与剩余流量）
     type: checkbox
     default: true
   notifyOnAlreadyChecked:
@@ -76,6 +76,7 @@
 
 const REQUEST_TIMEOUT_MS = 12000;
 const CHECKIN_DELAY_MS = [1000, 3000];
+const POST_CHECKIN_REFRESH_DELAY_MS = 800;
 const CHECKIN_MAX_RETRIES = 2;
 const LOGIN_RETRY_SECONDS = 3600;                 // 未登录时 1 小时后重试
 const NETWORK_RETRY_SECONDS = 600;                // 网络故障时 10 分钟后重试
@@ -192,6 +193,128 @@ function readSettings() {
 	};
 }
 
+// ============================================================
+// HTML 解包与流量信息解析（适配 SSPanel / Malio / Metron）
+// ============================================================
+
+function decodeBase64Utf8(b64) {
+	try {
+		const binary = atob(b64);
+		const bytes = new Uint8Array(binary.length);
+		for (let i = 0; i < binary.length; i++) {
+			bytes[i] = binary.charCodeAt(i);
+		}
+		if (typeof TextDecoder === "function") {
+			return new TextDecoder("utf-8").decode(bytes);
+		}
+		return decodeURIComponent(
+			Array.from(bytes, (b) => "%" + b.toString(16).padStart(2, "0")).join("")
+		);
+	} catch (_) {
+		return "";
+	}
+}
+
+/**
+ * 若站点页面外层采用 var originBody = "<base64>" 包裹，自动还原为明文 HTML
+ */
+function unwrapHtml(rawHtml) {
+	if (!rawHtml || typeof rawHtml !== "string") return "";
+	const match = rawHtml.match(/var\s+originBody\s*=\s*["']([A-Za-z0-9+/=\s]+)["']/);
+	if (!match) return rawHtml;
+	const decoded = decodeBase64Utf8(match[1].replace(/\s+/g, ""));
+	return decoded || rawHtml;
+}
+
+/**
+ * 规范化流量数值格式，例如 "1.23GB" -> "1.23 GB"，"0B" -> "0 B"
+ */
+function formatTrafficValue(raw) {
+	if (!raw || typeof raw !== "string") return "";
+	const m = raw.trim().match(/^([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)$/i);
+	if (!m) return raw.trim();
+	return `${m[1]} ${m[2].toUpperCase()}`;
+}
+
+/**
+ * 从 SSPanel / Malio / Metron 的 /user HTML 中提取今日已用流量与剩余流量
+ */
+function parseTrafficInfo(rawHtml) {
+	const html = unwrapHtml(rawHtml);
+	if (!html) return null;
+
+	let todayUsed = "";
+	let remaining = "";
+
+	// 1. 优先解析 Malio 标准图表参数 trafficDountChat(lastUsed, todayUsed, unusedTraffic, ...)
+	const chartMatch = html.match(
+		/trafficDountChat\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]/
+	);
+	if (chartMatch) {
+		todayUsed = formatTrafficValue(chartMatch[2]);
+		remaining = formatTrafficValue(chartMatch[3]);
+	}
+
+	// 2. 兜底解析页面卡片中的「剩余流量」
+	if (!remaining) {
+		const cardMatch = html.match(
+			/(?:剩余流量|可用流量|Remaining\s*Traffic|Available\s*Traffic)[\s\S]{0,260}?card-body[^>]*>([\s\S]{0,140}?)<\/div>/i
+		);
+		if (cardMatch) {
+			const plain = cardMatch[1].replace(/<[^>]+>/g, " ");
+			const numMatch = plain.match(/([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)/i);
+			if (numMatch) {
+				remaining = formatTrafficValue(`${numMatch[1]}${numMatch[2]}`);
+			}
+		}
+	}
+
+	// 3. 兜底解析页面中的「今日已用」
+	if (!todayUsed) {
+		const todayMatch = html.match(
+			/(?:今日已用|Today\s*Used)[\s\S]{0,40}?[:：]\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)/i
+		);
+		if (todayMatch) {
+			todayUsed = formatTrafficValue(`${todayMatch[1]}${todayMatch[2]}`);
+		}
+	}
+
+	if (!todayUsed && !remaining) return null;
+	return { todayUsed, remaining };
+}
+
+/**
+ * 构造第二行流量摘要：今日已用在前，剩余流量在后
+ */
+function formatTrafficLine(traffic) {
+	if (!traffic) return "";
+	const parts = [];
+	if (traffic.todayUsed) parts.push(`今日已用：${traffic.todayUsed}`);
+	if (traffic.remaining) parts.push(`剩余流量：${traffic.remaining}`);
+	return parts.length > 0 ? `📊 ${parts.join(" ｜ ")}` : "";
+}
+
+/**
+ * 构造简洁双行通知正文：
+ * 第一行：签到返回消息（如「你获得了 2959 MB流量」）
+ * 第二行：今日已用与剩余流量（如「📊 今日已用：1.23 GB ｜ 剩余流量：3.4 GB」）
+ */
+function formatNotificationBody(msg, traffic) {
+	const line1 = String(msg || "").trim();
+	const line2 = formatTrafficLine(traffic);
+	return line2 ? `${line1}\n${line2}` : line1;
+}
+
+function saveTrafficRecord(traffic) {
+	if (!traffic) return;
+	if (traffic.todayUsed) GM_setValue("lastTrafficToday", traffic.todayUsed);
+	if (traffic.remaining) GM_setValue("lastTrafficRemaining", traffic.remaining);
+}
+
+// ============================================================
+// 域名公告页检测与站点交互
+// ============================================================
+
 /**
  * 识别静态“最新域名”迁移公告页（防止旧域名对 /user 直接返回 200 导致假阳性误判为已登录）
  */
@@ -281,7 +404,7 @@ async function checkDomainSession(domain, cfg) {
 		}
 
 		if (res.status === 200 && pathname.startsWith(cfg.userPath)) {
-			return { state: "logged_in", domain };
+			return { state: "logged_in", domain, html: body };
 		}
 
 		return {
@@ -292,6 +415,26 @@ async function checkDomainSession(domain, cfg) {
 	} catch (e) {
 		return { state: "unreachable", domain, reason: e.message };
 	}
+}
+
+/**
+ * 签到成功后重新读取一次 /user 以获取最新流量余额；若拉取失败则回退到签到前解析结果
+ */
+async function fetchLatestTraffic(domain, cfg, fallbackHtml) {
+	try {
+		await sleep(POST_CHECKIN_REFRESH_DELAY_MS);
+		const res = await request({
+			method: "GET",
+			url: `https://${domain}${cfg.userPath}`,
+		});
+		if (res.status === 200 && res.responseText && !isDomainNoticePage(res.responseText)) {
+			const fresh = parseTrafficInfo(res.responseText);
+			if (fresh) return fresh;
+		}
+	} catch (e) {
+		logWarn(`刷新签到后流量概览失败（将使用签到前数据）：${e.message}`);
+	}
+	return parseTrafficInfo(fallbackHtml);
 }
 
 /**
@@ -434,17 +577,31 @@ async function runBackgroundTask() {
 			const result = await performCheckin(domain, cfg, false);
 
 			if (result.state === "success" || result.state === "already") {
+				const traffic = result.state === "success"
+					? await fetchLatestTraffic(domain, cfg, session.html)
+					: parseTrafficInfo(session.html);
+
 				GM_setValue("lastWorkingDomain", domain);
 				GM_setValue("lastCheckinDate", getTodayStr());
 				GM_setValue("lastCheckinMsg", result.msg);
-				logInfo(`值机完成（${domain}）：${result.msg}`);
+				saveTrafficRecord(traffic);
+
+				const bodyText = formatNotificationBody(result.msg, traffic);
+				const trafficSummary = formatTrafficLine(traffic);
+				logInfo(
+					trafficSummary
+						? `值机完成（${domain}）：${result.msg} | ${trafficSummary}`
+						: `值机完成（${domain}）：${result.msg}`
+				);
 
 				if (result.state === "success" && cfg.notifyOnSuccess) {
-					notify("✈️ SSPanel 值机成功", `[${domain}] ${result.msg}`, { timeout: 6000 });
+					notify("✈️ SSPanel 值机成功", bodyText, { timeout: 6000 });
 				} else if (result.state === "already" && cfg.notifyOnAlready) {
-					notify("✈️ 今日已值机签到", `[${domain}] ${result.msg}`, { timeout: 4000 });
+					notify("✈️ 今日已值机签到", bodyText, { timeout: 4000 });
 				}
-				return `${domain}: ${result.msg}`;
+				return trafficSummary
+					? `${domain}: ${result.msg} (${trafficSummary})`
+					: `${domain}: ${result.msg}`;
 			}
 
 			if (result.state === "need_login") {
@@ -489,7 +646,7 @@ async function runBackgroundTask() {
 			GM_setValue("lastLoginNotifyAt", now);
 			notify(
 				"🔐 SSPanel 登录已过期，请重新登录",
-				`请点击此通知打开 ${domain} 完成登录（含人机验证）并勾选「Remember Me」，之后将自动恢复每日值机。`,
+				`点击此通知打开 ${domain} 完成登录并勾选「Remember Me」，即可自动恢复每日值机。`,
 				{
 					timeout: 15000,
 					onclick: () => GM_openInTab(loginUrl, { active: true }),
@@ -544,6 +701,16 @@ function isWebPageContext() {
 	}
 }
 
+function getCurrentPageHtml() {
+	try {
+		return typeof document !== "undefined" && document.documentElement
+			? document.documentElement.innerHTML
+			: "";
+	} catch (_) {
+		return "";
+	}
+}
+
 function initPageMode() {
 	const host = normalizeDomain(location.hostname);
 	if (!host) return;
@@ -569,10 +736,20 @@ function initPageMode() {
 		GM_registerMenuCommand("✈️ 立即值机签到", async () => {
 			const res = await performCheckin(host, cfg, true);
 			if (res.state === "success" || res.state === "already") {
+				const pageHtml = getCurrentPageHtml();
+				const traffic = res.state === "success"
+					? await fetchLatestTraffic(host, cfg, pageHtml)
+					: parseTrafficInfo(pageHtml);
+
 				GM_setValue("lastWorkingDomain", host);
 				GM_setValue("lastCheckinDate", getTodayStr());
 				GM_setValue("lastCheckinMsg", res.msg);
-				notify(res.state === "success" ? "✈️ SSPanel 值机成功" : "✈️ 今日已值机签到", `[${host}] ${res.msg}`);
+				saveTrafficRecord(traffic);
+
+				notify(
+					res.state === "success" ? "✈️ SSPanel 值机成功" : "✈️ 今日已值机签到",
+					formatNotificationBody(res.msg, traffic)
+				);
 			} else if (res.state === "need_login") {
 				notify("🔐 请先登录站点", `请先在 ${host} 完成登录后再点击签到`);
 			} else {
@@ -582,9 +759,15 @@ function initPageMode() {
 
 		GM_registerMenuCommand("📊 查看最近值机记录", () => {
 			const d = GM_getValue("lastCheckinDate", "暂无记录");
-			const domain = GM_getValue("lastWorkingDomain", "未记录");
 			const msg = GM_getValue("lastCheckinMsg", "无");
-			notify("📊 最近值机记录", `日期：${d}\n站点：${domain}\n结果：${msg}`, { timeout: 8000 });
+			const todayUsed = GM_getValue("lastTrafficToday", "");
+			const remaining = GM_getValue("lastTrafficRemaining", "");
+			const traffic = todayUsed || remaining ? { todayUsed, remaining } : null;
+			notify(
+				`📊 最近值机记录（${d}）`,
+				formatNotificationBody(msg, traffic),
+				{ timeout: 8000 }
+			);
 		});
 	}
 
@@ -596,12 +779,23 @@ function initPageMode() {
 			setTimeout(async () => {
 				const res = await performCheckin(host, cfg, true);
 				if (res.state === "success" || res.state === "already") {
+					const pageHtml = getCurrentPageHtml();
+					const traffic = res.state === "success"
+						? await fetchLatestTraffic(host, cfg, pageHtml)
+						: parseTrafficInfo(pageHtml);
+
 					GM_setValue(dateKey, today);
 					GM_setValue("lastWorkingDomain", host);
 					GM_setValue("lastCheckinDate", today);
 					GM_setValue("lastCheckinMsg", res.msg);
+					saveTrafficRecord(traffic);
+
 					if (res.state === "success" && cfg.notifyOnSuccess) {
-						notify("✈️ SSPanel 值机成功", `[${host}] ${res.msg}`, { timeout: 6000 });
+						notify(
+							"✈️ SSPanel 值机成功",
+							formatNotificationBody(res.msg, traffic),
+							{ timeout: 6000 }
+						);
 					}
 				}
 			}, 1500);
