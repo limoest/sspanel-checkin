@@ -97,8 +97,9 @@ document.write(decodeBase64(originBody));
 
 const SAMPLE_CARD_ONLY_HTML = `<!DOCTYPE html><html><body>
   <div class="card-header"><h4>剩余流量</h4></div>
-  <div class="card-body"><span class="counter">12.5</span> GB</div>
-  <div>今日已用：850MB</div>
+  <div class="card-body"><span class="counter">52.74</span> GB</div>
+  <li class="breadcrumb-item active" aria-current="page">今日已用
+                                                        : 1.28GB</li>
 </body></html>`;
 
 // 2. Unconfigured domains -> helpful prompt
@@ -198,7 +199,7 @@ console.log("4. Testing card-only HTML fallback and already-checked-in 2-line no
 	assert.equal(userFetches, 1, "already-checked-in should reuse initial /user HTML without extra GET");
 	assert.equal(notifications.length, 1);
 	assert.equal(notifications[0].title, "✈️ 今日已值机签到");
-	assert.equal(notifications[0].text, "您似乎已经签到过了...\n📊 今日已用：850 MB ｜ 剩余流量：12.5 GB");
+	assert.equal(notifications[0].text, "您似乎已经签到过了...\n📊 今日已用：1.28 GB ｜ 剩余流量：52.74 GB");
 }
 
 // 5. Already checked in today -> silent resolve when notifyOnAlreadyChecked is false

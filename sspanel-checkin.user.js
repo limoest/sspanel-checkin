@@ -269,10 +269,10 @@ function parseTrafficInfo(rawHtml) {
 		}
 	}
 
-	// 3. 兜底解析页面中的「今日已用」
+	// 3. 兜底解析页面中的「今日已用」（兼容模板多行缩进空白）
 	if (!todayUsed) {
 		const todayMatch = html.match(
-			/(?:今日已用|Today\s*Used)[\s\S]{0,40}?[:：]\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)/i
+			/(?:今日已用|Today\s*Used)\s*[:：]\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)/i
 		);
 		if (todayMatch) {
 			todayUsed = formatTrafficValue(`${todayMatch[1]}${todayMatch[2]}`);
