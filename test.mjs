@@ -21,7 +21,7 @@ class MockRetryError extends Error {
 // 1. Metadata, neutral branding, icon sync, and syntax checks
 console.log("1. Checking metadata, generic SSPanel branding, icon sync, and syntax...");
 assert.match(code, /@name\s+SSPanel 值机$/m, "@name must be 'SSPanel 值机'");
-assert.match(code, /@version\s+1\.1\.0$/m, "@version must be 1.1.0");
+assert.match(code, /@version\s+1\.1\.1$/m, "@version must be 1.1.1");
 assert.match(code, /@crontab\s+\* \* once \* \*/m, "@crontab must be present");
 assert.match(code, /@connect\s+\*/m, "@connect * must be present for user-configured domains");
 assert.match(code, /==UserConfig==/, "UserConfig block must be present");
@@ -159,17 +159,17 @@ console.log("3. Testing notice discovery, anti-405 check-in, Base64 traffic pars
 	});
 	assert.deepEqual(store.discoveredDomains, ["panel-a.example.com", "panel-b.example.com"]);
 	assert.equal(store.lastWorkingDomain, "panel-a.example.com");
-	assert.equal(store.lastTrafficToday, "1.23 GB");
-	assert.equal(store.lastTrafficRemaining, "3.39 GB");
+	assert.equal(store.lastTrafficToday, "1.23GB");
+	assert.equal(store.lastTrafficRemaining, "3.39GB");
 	assert.equal(userFetches, 2, "must refresh /user once after successful check-in");
 	assert.equal(notifications.length, 1);
-	assert.equal(notifications[0].title, "✈️ SSPanel 值机成功");
+	assert.equal(notifications[0].title, "🛫 SSPanel 值机成功");
 	assert.equal(
 		notifications[0].text,
-		"你获得了 2959 MB流量\n📊 今日已用：1.23 GB ｜ 剩余流量：3.39 GB",
-		"notification must be exactly 2 lines with 今日已用 first and 剩余流量 second"
+		"🎁 你获得了 2959 MB 流量\n🔥 今日 1.23GB · 💧 剩余 3.39GB",
+		"notification must match chosen emoji 2-line layout"
 	);
-	assert.ok(result.includes("2959 MB") && result.includes("今日已用：1.23 GB"));
+	assert.ok(result.includes("2959 MB") && result.includes("🔥 今日 1.23GB · 💧 剩余 3.39GB"));
 	assert.ok(checkinReq && !checkinReq.headers["Content-Type"] && !checkinReq.data, "POST /user/checkin must not send Content-Type or body");
 }
 
@@ -198,8 +198,8 @@ console.log("4. Testing card-only HTML fallback and already-checked-in 2-line no
 	});
 	assert.equal(userFetches, 1, "already-checked-in should reuse initial /user HTML without extra GET");
 	assert.equal(notifications.length, 1);
-	assert.equal(notifications[0].title, "✈️ 今日已值机签到");
-	assert.equal(notifications[0].text, "您似乎已经签到过了...\n📊 今日已用：1.28 GB ｜ 剩余流量：52.74 GB");
+	assert.equal(notifications[0].title, "🛬 今日已完成值机");
+	assert.equal(notifications[0].text, "✅ 您似乎已经签到过了...\n🔥 今日 1.28GB · 💧 剩余 52.74GB");
 }
 
 // 5. Already checked in today -> silent resolve when notifyOnAlreadyChecked is false
@@ -249,7 +249,7 @@ console.log("6. Testing graceful fallback when post-checkin traffic refresh fail
 		},
 	});
 	assert.equal(notifications.length, 1);
-	assert.equal(notifications[0].text, "获得了 512 MB 流量\n📊 今日已用：1.23 GB ｜ 剩余流量：0.5 GB");
+	assert.equal(notifications[0].text, "🎁 获得了 512 MB 流量\n🔥 今日 1.23GB · 💧 剩余 0.5GB");
 }
 
 // 7. Primary domain expired, fallback mirror logged in -> checks in on fallback

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SSPanel 值机
 // @namespace    https://github.com/limoest/sspanel-checkin
-// @version      1.1.0
+// @version      1.1.1
 // @description  通用 SSPanel（SSPanel-UIM / Malio / Metron 等主题）面板每日自动签到脚本：支持后台定时值机、多域名故障切换、公告页防误判、签到结果与今日已用/剩余流量双行通知。
 // @author       limoest
 // @homepageURL  https://github.com/limoest/sspanel-checkin
@@ -227,13 +227,13 @@ function unwrapHtml(rawHtml) {
 }
 
 /**
- * 规范化流量数值格式，例如 "1.23GB" -> "1.23 GB"，"0B" -> "0 B"
+ * 规范化紧凑流量格式，例如 "1.23 GB" -> "1.23GB"，"0 B" -> "0B"（避免通知横幅过宽折行）
  */
 function formatTrafficValue(raw) {
 	if (!raw || typeof raw !== "string") return "";
 	const m = raw.trim().match(/^([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)$/i);
 	if (!m) return raw.trim();
-	return `${m[1]} ${m[2].toUpperCase()}`;
+	return `${m[1]}${m[2].toUpperCase()}`;
 }
 
 /**
@@ -284,23 +284,36 @@ function parseTrafficInfo(rawHtml) {
 }
 
 /**
- * 构造第二行流量摘要：今日已用在前，剩余流量在后
+ * 构造第二行紧凑流量摘要（适配 macOS / Windows 系统通知宽度，避免折成第三行）：
+ * 例如「🔥 今日 1.3GB · 💧 剩余 52.72GB」
  */
 function formatTrafficLine(traffic) {
 	if (!traffic) return "";
-	const parts = [];
-	if (traffic.todayUsed) parts.push(`今日已用：${traffic.todayUsed}`);
-	if (traffic.remaining) parts.push(`剩余流量：${traffic.remaining}`);
-	return parts.length > 0 ? `📊 ${parts.join(" ｜ ")}` : "";
+	if (traffic.todayUsed && traffic.remaining) {
+		return `🔥 今日 ${traffic.todayUsed} · 💧 剩余 ${traffic.remaining}`;
+	}
+	if (traffic.todayUsed) return `🔥 今日已用 ${traffic.todayUsed}`;
+	if (traffic.remaining) return `💧 剩余流量 ${traffic.remaining}`;
+	return "";
+}
+
+/**
+ * 整理第一行签到文案排版（如补全「2959 MB流量」中间的空格为「2959 MB 流量」）
+ */
+function formatCheckinMessage(msg) {
+	return String(msg || "")
+		.trim()
+		.replace(/([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)(?=流量)/gi, "$1 $2 ");
 }
 
 /**
  * 构造简洁双行通知正文：
- * 第一行：签到返回消息（如「你获得了 2959 MB流量」）
- * 第二行：今日已用与剩余流量（如「📊 今日已用：1.23 GB ｜ 剩余流量：3.4 GB」）
+ * 第一行：带 Emoji 的签到结果（如「🎁 你获得了 2959 MB 流量」或「✅ 您似乎已经签到过了...」）
+ * 第二行：今日已用与剩余流量（如「🔥 今日 1.3GB · 💧 剩余 52.72GB」）
  */
-function formatNotificationBody(msg, traffic) {
-	const line1 = String(msg || "").trim();
+function formatNotificationBody(msg, traffic, prefixEmoji = "") {
+	const cleaned = formatCheckinMessage(msg);
+	const line1 = prefixEmoji ? `${prefixEmoji} ${cleaned}` : cleaned;
 	const line2 = formatTrafficLine(traffic);
 	return line2 ? `${line1}\n${line2}` : line1;
 }
@@ -586,18 +599,19 @@ async function runBackgroundTask() {
 				GM_setValue("lastCheckinMsg", result.msg);
 				saveTrafficRecord(traffic);
 
-				const bodyText = formatNotificationBody(result.msg, traffic);
+				const prefix = result.state === "success" ? "🎁" : "✅";
+				const bodyText = formatNotificationBody(result.msg, traffic, prefix);
 				const trafficSummary = formatTrafficLine(traffic);
 				logInfo(
 					trafficSummary
-						? `值机完成（${domain}）：${result.msg} | ${trafficSummary}`
-						: `值机完成（${domain}）：${result.msg}`
+						? `值机完成（${domain}）：${formatCheckinMessage(result.msg)} | ${trafficSummary}`
+						: `值机完成（${domain}）：${formatCheckinMessage(result.msg)}`
 				);
 
 				if (result.state === "success" && cfg.notifyOnSuccess) {
-					notify("✈️ SSPanel 值机成功", bodyText, { timeout: 6000 });
+					notify("🛫 SSPanel 值机成功", bodyText, { timeout: 6000 });
 				} else if (result.state === "already" && cfg.notifyOnAlready) {
-					notify("✈️ 今日已值机签到", bodyText, { timeout: 4000 });
+					notify("🛬 今日已完成值机", bodyText, { timeout: 4000 });
 				}
 				return trafficSummary
 					? `${domain}: ${result.msg} (${trafficSummary})`
@@ -747,8 +761,8 @@ function initPageMode() {
 				saveTrafficRecord(traffic);
 
 				notify(
-					res.state === "success" ? "✈️ SSPanel 值机成功" : "✈️ 今日已值机签到",
-					formatNotificationBody(res.msg, traffic)
+					res.state === "success" ? "🛫 SSPanel 值机成功" : "🛬 今日已完成值机",
+					formatNotificationBody(res.msg, traffic, res.state === "success" ? "🎁" : "✅")
 				);
 			} else if (res.state === "need_login") {
 				notify("🔐 请先登录站点", `请先在 ${host} 完成登录后再点击签到`);
@@ -792,8 +806,8 @@ function initPageMode() {
 
 					if (res.state === "success" && cfg.notifyOnSuccess) {
 						notify(
-							"✈️ SSPanel 值机成功",
-							formatNotificationBody(res.msg, traffic),
+							"🛫 SSPanel 值机成功",
+							formatNotificationBody(res.msg, traffic, "🎁"),
 							{ timeout: 6000 }
 						);
 					}
