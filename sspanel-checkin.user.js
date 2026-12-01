@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         SSPanel 值机
 // @namespace    https://github.com/limoest/sspanel-checkin
-// @version      1.1.2
-// @description  通用 SSPanel（SSPanel-UIM / Malio / Metron 等主题）面板每日自动签到脚本：支持后台定时值机、多域名故障切换、公告页防误判、签到结果与今日已用/剩余流量双行通知。
+// @version      1.1.3
+// @description  通用 SSPanel（SSPanel-UIM / Malio / Metron 等主题）面板每日自动签到脚本：支持每日随机时段值机防风控、断电休眠自动补签、多域名故障切换、公告页防误判、通知中心持久留存与双行流量通知。
 // @author       limoest
 // @homepageURL  https://github.com/limoest/sspanel-checkin
 // @supportURL   https://github.com/limoest/sspanel-checkin/issues
 // @updateURL    https://raw.githubusercontent.com/limoest/sspanel-checkin/main/sspanel-checkin.user.js
 // @downloadURL  https://raw.githubusercontent.com/limoest/sspanel-checkin/main/sspanel-checkin.user.js
 // @license      MIT
-// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic2t5IiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwZjE3MmEiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMWUzYTVmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJwbGFuZSIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI2JhZTZmZCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iY2hlY2tCYWRnZSIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMzRkMzk5Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzEwYjk4MSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPCEtLSBSb3VuZGVkIGRhcmsgc2t5IGJhY2tncm91bmQgLS0+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9InVybCgjc2t5KSIvPgogIDwhLS0gU3VidGxlIGNvbnRyYWlsIGFsb25nIDQ1LWRlZ3JlZSBmbGlnaHQgYXhpcyAtLT4KICA8bGluZSB4MT0iOSIgeTE9IjUxIiB4Mj0iMTUiIHkyPSI0NSIgc3Ryb2tlPSIjMzhiZGY4IiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjc1Ii8+CiAgPGxpbmUgeDE9IjEyIiB5MT0iNTQiIHgyPSIxNi41IiB5Mj0iNDkuNSIgc3Ryb2tlPSIjMzhiZGY4IiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjQ1Ii8+CiAgPGxpbmUgeDE9IjYiIHkxPSI0OCIgeDI9IjEwLjUiIHkyPSI0My41IiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuNDUiLz4KICA8IS0tIEdlb21ldHJpY2FsbHkgc3ltbWV0cmljIGFpcnBsYW5lIHBvaW50aW5nIE5FIC0tPgogIDxwYXRoIGQ9Ik00OCAxMiBRNDkuNSAxMy41IDQ2IDE3IEwzNyAyNiBMNDEgNDYgTDM4IDQ4IEwzMSAzMyBMMjUgMzkgTDI1IDQ3IEwyMyA0OSBMMjAgNDIgTDE3IDQzIEwxOCA0MCBMMTEgMzcgTDEzIDM1IEwyMSAzNSBMMjcgMjkgTDEyIDIyIEwxNCAxOSBMMzQgMjMgTDQzIDE0IFE0Ni41IDEwLjUgNDggMTIgWiIgZmlsbD0idXJsKCNwbGFuZSkiLz4KICA8IS0tIEVtZXJhbGQgY2hlY2staW4gYmFkZ2UgLS0+CiAgPGNpcmNsZSBjeD0iNTAuNSIgY3k9IjUwLjUiIHI9IjkuNSIgZmlsbD0idXJsKCNjaGVja0JhZGdlKSIgc3Ryb2tlPSIjMGYxNzJhIiBzdHJva2Utd2lkdGg9IjIuNSIvPgogIDxwYXRoIGQ9Ik00Ni4yIDUwLjYgTDQ5LjIgNTMuNiBMNTUgNDcuNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=
+// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iaW9zU2t5IiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMzOEJERjgiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDA3QUZGIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJnbG9zcyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjRkZGRkZGIiBzdG9wLW9wYWNpdHk9IjAuMjIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI0NSUiIHN0b3AtY29sb3I9IiNGRkZGRkYiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPCEtLSBpT1Mgcm91bmRlZCBzcXVhcmUgYmFja2dyb3VuZCAtLT4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNSIgZmlsbD0idXJsKCNpb3NTa3kpIi8+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9InVybCgjZ2xvc3MpIi8+CiAgPCEtLSBPcHRpY2FsbHkgY2VudGVyZWQgbWluaW1hbGlzdCBTRi1TeW1ib2xzLXN0eWxlIGFpcnBsYW5lICg0NSBkZWcgYXNjZW50KSAtLT4KICA8ZyB0cmFuc2Zvcm09InJvdGF0ZSg0NSAzMiAzMikgdHJhbnNsYXRlKDAgLTMuNSkiPgogICAgPCEtLSBTdWJ0bGUgc29mdCBzaGFkb3cgLS0+CiAgICA8cGF0aCBkPSJNMzIgMTMgQzM0LjQgMTMgMzUuMiAxNS4yIDM1LjIgMTggTDM1LjIgMjQuNSBMNDkuNCAzMy40IEM1MC44IDM0LjMgNTEgMzUuNSA1MC42IDM2LjggQzUwLjMgMzcuOCA0OS40IDM4LjMgNDguMiAzOC4wIEwzNS4yIDM0LjIgTDM0LjYgNDMuMiBMNDEuMiA0Ny40IEM0Mi4xIDQ4LjAgNDIuMSA0OS4xIDQxLjUgNDkuOSBDNDEuMSA1MC41IDQwLjMgNTAuNyAzOS40IDUwLjQgTDMyIDQ4LjQgTDI0LjYgNTAuNCBDMjMuNyA1MC43IDIyLjkgNTAuNSAyMi41IDQ5LjkgQzIxLjkgNDkuMSAyMS45IDQ4LjAgMjIuOCA0Ny40IEwyOS40IDQzLjIgTDI4LjggMzQuMiBMMTUuOCAzOC4wIEMxNC42IDM4LjMgMTMuNyAzNy44IDEzLjQgMzYuOCBDMTMgMzUuNSAxMy4yIDM0LjMgMTQuNiAzMy40IEwyOC44IDI0LjUgTDI4LjggMTggQzI4LjggMTUuMiAyOS42IDEzIDMyIDEzIFoiIGZpbGw9IiMwMDNEODAiIG9wYWNpdHk9IjAuMTYiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAgMS42KSIvPgogICAgPCEtLSBDcmlzcCBwdXJlIHdoaXRlIGFpcnBsYW5lIC0tPgogICAgPHBhdGggZD0iTTMyIDEzIEMzNC40IDEzIDM1LjIgMTUuMiAzNS4yIDE4IEwzNS4yIDI0LjUgTDQ5LjQgMzMuNCBDNTAuOCAzNC4zIDUxIDM1LjUgNTAuNiAzNi44IEM1MC4zIDM3LjggNDkuNCAzOC4zIDQ4LjIgMzguMCBMMzUuMiAzNC4yIEwzNC42IDQzLjIgTDQxLjIgNDcuNCBDNDIuMSA0OC4wIDQyLjEgNDkuMSA0MS41IDQ5LjkgQzQxLjEgNTAuNSA0MC4zIDUwLjcgMzkuNCA1MC40IEwzMiA0OC40IEwyNC42IDUwLjQgQzIzLjcgNTAuNyAyMi45IDUwLjUgMjIuNSA0OS45IEMyMS45IDQ5LjEgMjEuOSA0OC4wIDIyLjggNDcuNCBMMjkuNCA0My4yIEwyOC44IDM0LjIgTDE1LjggMzguMCBDMTQuNiAzOC4zIDEzLjcgMzcuOCAxMy40IDM2LjggQzEzIDM1LjUgMTMuMiAzNC4zIDE0LjYgMzMuNCBMMjguOCAyNC41IEwyOC44IDE4IEMyOC44IDE1LjIgMjkuNiAxMyAzMiAxMyBaIiBmaWxsPSIjRkZGRkZGIi8+CiAgPC9nPgo8L3N2Zz4K
 // @crontab      * * once * *
 // @match        https://*/user*
 // @match        https://*/auth/login*
@@ -37,6 +37,22 @@
     description: 当主/备域名失效时，可从此处填写的静态发布页自动解析最新域名（多个用逗号或换行分隔）
     type: text
     default: ""
+  randomStartHour:
+    title: 🎲 随机值机最早时间（点）
+    description: 每天在该时段内随机抽取时间点自动值机，避免每天零点准时触发（设为与最晚时间相同则关闭随机等待）
+    type: number
+    default: 8
+    min: 0
+    max: 23
+    unit: 点
+  randomEndHour:
+    title: 🎲 随机值机最晚时间（点）
+    description: 默认 8 点～21 点之间随机值机；若随机时间点电脑处于休眠或关机，当天唤醒后会自动立即补签，绝不漏签
+    type: number
+    default: 21
+    min: 0
+    max: 23
+    unit: 点
   userPath:
     title: 👤 用户中心路径
     description: 用于检测浏览器登录态并读取流量概览，标准 SSPanel 面板默认为 /user
@@ -63,6 +79,14 @@
     description: 默认关闭，避免重复打扰
     type: checkbox
     default: false
+  notifyTimeoutSec:
+    title: ⏱️ 通知自动清除秒数（0 为保留在通知中心）
+    description: 默认 0，横幅收起后仍保留在系统通知中心随时可看；填正整数则按秒数自动删除通知
+    type: number
+    default: 0
+    min: 0
+    max: 3600
+    unit: 秒
   autoOpenLoginTab:
     title: 🔐 登录过期时自动打开登录页
     description: 开启后登录态失效时自动弹出登录标签页（每 6 小时最多一次）；关闭则仅发通知，点击通知打开
@@ -74,9 +98,13 @@
 // 常量配置
 // ============================================================
 
+// Chrome 通知原生支持 PNG（规避 SVG 触发 Unable to download all specified images 报错）
+const NOTIFICATION_ICON_PNG = "data:image/png;base64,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";
+
 const REQUEST_TIMEOUT_MS = 12000;
 const CHECKIN_DELAY_MS = [1000, 3000];
 const POST_CHECKIN_REFRESH_DELAY_MS = 800;
+const NOTIFY_FLUSH_DELAY_MS = 500;
 const CHECKIN_MAX_RETRIES = 2;
 const LOGIN_RETRY_SECONDS = 3600;                 // 未登录时 1 小时后重试
 const NETWORK_RETRY_SECONDS = 600;                // 网络故障时 10 分钟后重试
@@ -103,6 +131,13 @@ function normalizePath(input, fallback) {
 	const trimmed = input.trim();
 	if (!trimmed) return fallback;
 	return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+
+function clampInt(val, min, max, fallback) {
+	const n = Number(val);
+	if (!Number.isFinite(n)) return fallback;
+	const i = Math.floor(n);
+	return Math.max(min, Math.min(max, i));
 }
 
 function parseDomainList(input) {
@@ -132,12 +167,19 @@ function randomDelay() {
 	return CHECKIN_DELAY_MS[0] + Math.random() * (CHECKIN_DELAY_MS[1] - CHECKIN_DELAY_MS[0]);
 }
 
-function getTodayStr() {
-	const now = new Date();
+function getTodayStr(now = new Date()) {
 	const y = now.getFullYear();
 	const m = String(now.getMonth() + 1).padStart(2, "0");
 	const d = String(now.getDate()).padStart(2, "0");
 	return `${y}-${m}-${d}`;
+}
+
+function formatTimeHHMMSS(ms) {
+	const d = new Date(ms);
+	const hh = String(d.getHours()).padStart(2, "0");
+	const mm = String(d.getMinutes()).padStart(2, "0");
+	const ss = String(d.getSeconds()).padStart(2, "0");
+	return `${hh}:${mm}:${ss}`;
 }
 
 function makeRetryError(message, seconds) {
@@ -155,14 +197,31 @@ function logWarn(msg) {
 	if (typeof GM_log === "function") GM_log(msg, "warn");
 }
 
+/**
+ * 发送桌面通知：
+ * - 使用 64x64 PNG 图标避免 Chrome 通知接口报 Unable to download all specified images
+ * - 默认不传 timeout（保留在系统通知中心随时可看，避免 6 秒自动抹除）
+ */
 function notify(title, text, options = {}) {
 	if (typeof GM_notification !== "function") return;
-	GM_notification({
+	const payload = {
 		title,
 		text,
-		timeout: options.timeout || 8000,
-		onclick: options.onclick,
-	});
+		image: NOTIFICATION_ICON_PNG,
+	};
+	const timeoutMs = Number(options.timeout || 0);
+	if (timeoutMs > 0) {
+		payload.timeout = timeoutMs;
+	}
+	if (typeof options.onclick === "function") {
+		payload.onclick = options.onclick;
+	}
+	GM_notification(payload);
+}
+
+async function notifyAndFlush(title, text, options = {}) {
+	notify(title, text, options);
+	await sleep(NOTIFY_FLUSH_DELAY_MS);
 }
 
 function request(options) {
@@ -184,13 +243,69 @@ function readSettings() {
 	return {
 		domains: uniqueDomains([...configDomains, ...pageDomains]),
 		noticeDomains: parseDomainList(GM_getValue("值机设置.noticeDomains", "")),
+		randomStartHour: clampInt(GM_getValue("值机设置.randomStartHour", 8), 0, 23, 8),
+		randomEndHour: clampInt(GM_getValue("值机设置.randomEndHour", 21), 0, 23, 21),
 		userPath: normalizePath(GM_getValue("值机设置.userPath", "/user"), "/user"),
 		loginPath: normalizePath(GM_getValue("值机设置.loginPath", "/auth/login"), "/auth/login"),
 		checkinPath: normalizePath(GM_getValue("值机设置.checkinPath", "/user/checkin"), "/user/checkin"),
 		notifyOnSuccess: GM_getValue("通知与提醒.notifyOnSuccess", true),
 		notifyOnAlready: GM_getValue("通知与提醒.notifyOnAlreadyChecked", false),
+		notifyTimeoutMs: clampInt(GM_getValue("通知与提醒.notifyTimeoutSec", 0), 0, 3600, 0) * 1000,
 		autoOpenLoginTab: GM_getValue("通知与提醒.autoOpenLoginTab", false),
 	};
+}
+
+// ============================================================
+// 每日随机值机调度（告别零点固定触发，休眠唤醒自动补签）
+// ============================================================
+
+function checkDailyRandomSchedule(cfg) {
+	if (cfg.randomStartHour >= cfg.randomEndHour) {
+		return { shouldRun: true };
+	}
+
+	const now = new Date();
+	const nowMs = now.getTime();
+	const today = getTodayStr(now);
+
+	// 当天已成功值机（通常是用户手动点运行测试通知）→ 不等待，立刻执行
+	if (GM_getValue("lastCheckinDate", "") === today) {
+		return { shouldRun: true };
+	}
+
+	const plan = GM_getValue("dailyRandomPlan", null);
+
+	// 当天首次触发：在 [randomStartHour, randomEndHour] 之间随机挑一个精确到秒的时间点
+	if (!plan || plan.date !== today || typeof plan.targetMs !== "number") {
+		const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+		const windowStartMs = startOfDay + cfg.randomStartHour * 3600 * 1000;
+		const windowSpanSec = (cfg.randomEndHour - cfg.randomStartHour) * 3600;
+		const randomOffsetSec = Math.floor(Math.random() * windowSpanSec);
+		const targetMs = windowStartMs + randomOffsetSec * 1000;
+		const targetText = formatTimeHHMMSS(targetMs);
+
+		GM_setValue("dailyRandomPlan", { date: today, targetMs, targetText });
+
+		// 若打开电脑时已超过随机点（例如晚上才开机）→ 立刻补签，保证当天不漏签
+		if (nowMs >= targetMs) {
+			logInfo(`今日随机值机时间（${targetText}）已过，立即执行补签`);
+			return { shouldRun: true };
+		}
+
+		const waitSec = Math.max(5, Math.ceil((targetMs - nowMs) / 1000));
+		logInfo(`已为今日安排随机值机时间：${targetText}（约 ${Math.max(1, Math.round(waitSec / 60))} 分钟后自动执行；期间休眠唤醒会自动补签；再次点击运行可立即提前执行）`);
+		return { shouldRun: false, waitSec, targetText };
+	}
+
+	// 已有今日排期且时间已到（包含休眠后晚点唤醒自动补签）→ 立刻执行
+	if (nowMs >= plan.targetMs) {
+		logInfo(`已到达今日随机值机时间（${plan.targetText || formatTimeHHMMSS(plan.targetMs)}），开始执行值机`);
+		return { shouldRun: true };
+	}
+
+	// 已有今日排期但尚未到点却再次触发 → 说明用户手动点击了运行，直接提前执行
+	logInfo(`检测到手动提前运行（原计划今日 ${plan.targetText || formatTimeHHMMSS(plan.targetMs)}），立即执行值机`);
+	return { shouldRun: true };
 }
 
 // ============================================================
@@ -539,12 +654,21 @@ async function runBackgroundTask() {
 	if (queue.length === 0) {
 		const tip = "请先在脚本「配置」中填写你的 SSPanel 站点域名（如 example.com）";
 		logWarn(tip);
-		notify(
+		await notifyAndFlush(
 			"⚙️ SSPanel 值机尚未配置",
 			"🌐 请先在脚本配置中填写站点域名\n💡 支持多个备用域名，用逗号分隔",
-			{ timeout: 10000 }
+			{ timeout: cfg.notifyTimeoutMs }
 		);
 		throw makeRetryError(tip, LOGIN_RETRY_SECONDS);
+	}
+
+	// 检查每日随机值机时间（避免每天零点准时触发被风控，同时休眠唤醒自动补签）
+	const schedule = checkDailyRandomSchedule(cfg);
+	if (!schedule.shouldRun) {
+		throw makeRetryError(
+			`等待今日随机值机时间 ${schedule.targetText}`,
+			schedule.waitSec
+		);
 	}
 
 	const tried = new Set();
@@ -615,9 +739,9 @@ async function runBackgroundTask() {
 				);
 
 				if (result.state === "success" && cfg.notifyOnSuccess) {
-					notify("🛫 SSPanel 值机成功", bodyText, { timeout: 6000 });
+					await notifyAndFlush("🛫 SSPanel 值机成功", bodyText, { timeout: cfg.notifyTimeoutMs });
 				} else if (result.state === "already" && cfg.notifyOnAlready) {
-					notify("🛬 今日已完成值机", bodyText, { timeout: 4000 });
+					await notifyAndFlush("🛬 今日已完成值机", bodyText, { timeout: cfg.notifyTimeoutMs });
 				}
 				return trafficSummary
 					? `${domain}: ${result.msg} (${trafficSummary})`
@@ -666,11 +790,11 @@ async function runBackgroundTask() {
 
 		if (now - lastNotifyAt > NOTIFY_COOLDOWN_MS) {
 			GM_setValue("lastLoginNotifyAt", now);
-			notify(
+			await notifyAndFlush(
 				"🔐 SSPanel 登录已过期",
 				`👆 点击打开 ${domain} 重新登录\n💡 记得勾选 Remember Me 保持登录`,
 				{
-					timeout: 15000,
+					timeout: cfg.notifyTimeoutMs,
 					onclick: () => GM_openInTab(loginUrl, { active: true }),
 				}
 			);
@@ -695,10 +819,10 @@ async function runBackgroundTask() {
 	if (now - lastErrNotifyAt > NOTIFY_COOLDOWN_MS) {
 		GM_setValue("lastErrorNotifyAt", now);
 		const shortReason = lastErrorReason && lastErrorReason.length <= 14 ? lastErrorReason : "网络异常";
-		notify(
+		await notifyAndFlush(
 			"⚠️ SSPanel 值机失败",
 			`🌐 已配置站点均无法访问\n🔧 ${shortReason} · 请检查网络或域名`,
-			{ timeout: 10000 }
+			{ timeout: cfg.notifyTimeoutMs }
 		);
 	}
 
@@ -751,7 +875,8 @@ function initPageMode() {
 				GM_setValue("pageAddedDomains", updated);
 				notify(
 					"✈️ 值机站点已更新",
-					updated.includes(host) ? `➕ 已添加 ${host}` : `➖ 已移除 ${host}`
+					updated.includes(host) ? `➕ 已添加 ${host}` : `➖ 已移除 ${host}`,
+					{ timeout: cfg.notifyTimeoutMs }
 				);
 			}
 		);
@@ -772,12 +897,13 @@ function initPageMode() {
 
 				notify(
 					res.state === "success" ? "🛫 SSPanel 值机成功" : "🛬 今日已完成值机",
-					formatNotificationBody(res.msg, traffic, res.state === "success" ? "🎁" : "☁️")
+					formatNotificationBody(res.msg, traffic, res.state === "success" ? "🎁" : "☁️"),
+					{ timeout: cfg.notifyTimeoutMs }
 				);
 			} else if (res.state === "need_login") {
-				notify("🔐 请先登录站点", `👆 请在 ${host} 登录后再签到`);
+				notify("🔐 请先登录站点", `👆 请在 ${host} 登录后再签到`, { timeout: cfg.notifyTimeoutMs });
 			} else {
-				notify("⚠️ 值机签到失败", `🌐 ${host} 签到未成功\n🔧 ${res.msg}`);
+				notify("⚠️ 值机签到失败", `🌐 ${host} 签到未成功\n🔧 ${res.msg}`, { timeout: cfg.notifyTimeoutMs });
 			}
 		});
 
@@ -792,7 +918,7 @@ function initPageMode() {
 			notify(
 				`📋 最近值机记录 · ${d}`,
 				formatNotificationBody(msg, traffic, prefix),
-				{ timeout: 8000 }
+				{ timeout: cfg.notifyTimeoutMs }
 			);
 		});
 	}
@@ -821,7 +947,7 @@ function initPageMode() {
 						notify(
 							"🛫 SSPanel 值机成功",
 							formatNotificationBody(res.msg, traffic, "🎁"),
-							{ timeout: 6000 }
+							{ timeout: cfg.notifyTimeoutMs }
 						);
 					}
 				}
